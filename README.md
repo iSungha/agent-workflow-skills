@@ -1,6 +1,6 @@
 # Agent Workflow Skills
 
-Reusable, evidence-first workflows for agents that build and review software, evaluate grounded AI output, and work with job application evidence. Each workflow ties its conclusions to checks that can be repeated or reviewed.
+Reusable, evidence-first workflows for agents that build and review software, evaluate grounded AI output, work with job application evidence, and compare Canadian personal finance decisions. Each workflow ties its conclusions to checks that can be repeated or reviewed.
 
 These portable Agent Skills work with Codex and other compatible coding agents. Adapt them to the project's tools and instructions. Each skill folder has a human-facing `README.md` and an agent-facing `SKILL.md`.
 
@@ -24,6 +24,7 @@ These portable Agent Skills work with Codex and other compatible coding agents. 
 | [Resume PDF Validator](skills/resume-pdf-validator/README.md) | Tailoring an existing resume and checking the exported document | A fact-checked resume with page, text, layout, and role-term validation |
 | [Grounded Output Evaluator](skills/grounded-output-evaluator/README.md) | Testing AI answers against supplied source material | Claim-level support findings and repeatable regression results |
 | [Agent Task Handoff](skills/agent-task-handoff/README.md) | Turning a rough development request into a prompt for Codex or Claude Code | A ready-to-review execution prompt with scope, acceptance checks, and approval boundaries |
+| [Orphene](skills/orphene/README.md) | Comparing Canadian personal finance options for saving, debt, investing, or major purchases | A sourced comparison with cash-flow effects, risks, and next steps |
 
 Choose Design to Code when an approved handoff drives the implementation, Frontend Engineering when the task changes application behavior, or Frontend Refactoring when the task changes structure while preserving behavior. Mobile UI Engineering covers native runtime and platform behavior. Use the Visual UI Evidence Auditor when the deliverable is a review of a rendered interface. Each skill can be used independently.
 
@@ -64,7 +65,7 @@ When reporting measurements, include the baseline, comparison, sample or scenari
 
 ## Limitations
 
-Job requirements, salary, location, and availability can change and must be verified against the current posting. A resume can be ATS-readable and still contain inaccurate claims. AI-output support checks do not establish that source material itself is true or complete. Screenshots and geometry checks cannot fully judge usability, accessibility, or design intent. These workflows support human decisions; they do not make them.
+Job requirements, salary, location, and availability can change and must be verified against the current posting. A resume can be ATS-readable and still contain inaccurate claims. AI-output support checks do not establish that source material itself is true or complete. Screenshots and geometry checks cannot fully judge usability, accessibility, or design intent. Personal finance outcomes depend on current Canadian rules, provider terms, and household circumstances. These workflows support human decisions; they do not make them.
 
 The public package intentionally excludes candidate data, application history, customer records, private course or research materials, internal prompts, proprietary product logic, production architecture, and inherited job-search framework files.
 

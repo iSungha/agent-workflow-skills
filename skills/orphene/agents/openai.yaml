@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orphene"
+  short_description: "Compare Canadian personal finance decisions"
+  default_prompt: "Use $orphene to compare the trade-offs in a Canadian personal finance decision."
