@@ -1,0 +1,4 @@
+interface:
+  display_name: "Chinese Xianxia Translation"
+  short_description: "Chinese webnovel translation with local glossary"
+  default_prompt: "Use $chinese-xianxia-translation for a faithful Codex-native Chinese fantasy translation with local glossary and resumable review."
