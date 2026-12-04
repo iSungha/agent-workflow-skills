@@ -1,6 +1,6 @@
 # Agent Workflow Skills
 
-Reusable, evidence-first workflows for agents that build and review software, evaluate grounded AI output, work with job application evidence, and compare Canadian personal finance decisions. Each workflow ties its conclusions to checks that can be repeated or reviewed.
+Reusable, evidence-first workflows for agents that build and review software, evaluate grounded AI output, work with job application evidence, compare Canadian personal finance decisions, and translate Chinese webnovels. Each workflow ties its conclusions to checks that can be repeated or reviewed.
 
 These portable Agent Skills work with Codex and other compatible coding agents. Adapt them to the project's tools and instructions. Each skill folder has a human-facing `README.md` and an agent-facing `SKILL.md`.
 
@@ -25,6 +25,7 @@ These portable Agent Skills work with Codex and other compatible coding agents. 
 | [Grounded Output Evaluator](skills/grounded-output-evaluator/README.md) | Testing AI answers against supplied source material | Claim-level support findings and repeatable regression results |
 | [Agent Task Handoff](skills/agent-task-handoff/README.md) | Turning a rough development request into a prompt for Codex or Claude Code | A ready-to-review execution prompt with scope, acceptance checks, and approval boundaries |
 | [Orphene](skills/orphene/README.md) | Comparing Canadian personal finance options for saving, debt, investing, or major purchases | A sourced comparison with cash-flow effects, risks, and next steps |
+| [Chinese Xianxia Translation](skills/chinese-xianxia-translation/README.md) | Translating Chinese raw webnovel chapters into English | Reviewed chapter translations, a persistent glossary, and resumable progress |
 
 Choose Design to Code when an approved handoff drives the implementation, Frontend Engineering when the task changes application behavior, or Frontend Refactoring when the task changes structure while preserving behavior. Mobile UI Engineering covers native runtime and platform behavior. Use the Visual UI Evidence Auditor when the deliverable is a review of a rendered interface. Each skill can be used independently.
 
@@ -44,7 +45,7 @@ For a resume review, provide the job posting, authoritative candidate evidence, 
 
 ## Tools and dependencies
 
-The skill instructions are tool-agnostic. A workflow may use a browser, shell, PDF reader, image viewer, or test runner already available in the host environment. PDF checks can use tools such as `pdfinfo`, `pdftotext`, Poppler rendering, or a PDF library. Visual review needs access to the real rendered state and a way to inspect screenshots. The AI-output evaluator can run manually with a source packet or use an existing test harness. Install only what the chosen task requires and what the user authorizes.
+Most skills can use the tools available in their host agent. Chinese Xianxia Translation uses Codex for translation and Python 3 for local bookkeeping. A workflow may use a browser, shell, PDF reader, image viewer, or test runner already available in the host environment. PDF checks can use tools such as `pdfinfo`, `pdftotext`, Poppler rendering, or a PDF library. Visual review needs access to the real rendered state and a way to inspect screenshots. The AI-output evaluator can run manually with a source packet or use an existing test harness. Install only what the chosen task requires and what the user authorizes.
 
 ## Recommended Companion Skills & Tools
 
@@ -76,3 +77,5 @@ Keep additions small and independently useful. Use synthetic examples, preserve 
 ## License
 
 This repository's original documentation and examples are released under the [MIT License](LICENSE). The engineering skills use newly written guidance and fictional examples. They draw on general engineering practices without incorporating private playbooks, third-party skill text, scripts, or design assets.
+
+The Chinese Xianxia Translation skill includes MIT-licensed upstream scripts. See the [upstream code notice](skills/chinese-xianxia-translation/scripts/UPSTREAM.md) for copyright and license details.
