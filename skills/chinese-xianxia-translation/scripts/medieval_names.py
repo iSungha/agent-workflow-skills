@@ -56,6 +56,7 @@ class CastName:
     identity: str
     given: str
     tradition: str = ""
+    original_given: str = ""
 
 
 def normalize(name: str) -> str:
@@ -82,6 +83,63 @@ def edit_distance(left: str, right: str) -> int:
     return previous[-1]
 
 
+# A reading approximation for comparing names aloud, independent of the
+# stricter collision rules. Pinyin compound finals occupy one syllable.
+PINYIN_SYLLABLE = re.compile(
+    r"(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcswy])?"
+    r"(?:ang?|eng?|ong|er|ai|ao|ei|ou|iang?|iao|ie|in|ing|iong|iu|ian|"
+    r"uang?|uai|ui|un|uo|ue|uan|ua|ve|van|vn|[aeiouv])|ng|hm|hng|m|n"
+)
+
+
+def pinyin_syllables(given: str) -> list[str]:
+    marked = unicodedata.normalize("NFD", given.strip().casefold().replace("u:", "ü"))
+    plain = marked.replace("u\u0308", "v")
+    plain = re.sub("[\u0300\u0301\u0304\u030c]", "", plain)
+    if len(plain) > 80 or not re.fullmatch(r"[a-z]+(?:[0-5][\s'’-]*[a-z]+|[\s'’-]+[a-z]+)*[0-5]?", plain):
+        raise ValueError("Supply only the original given name in Mandarin pinyin.")
+    result = []
+    for part in re.split(r"[0-5\s'’-]+", plain.rstrip("012345")):
+        # Resolve joined syllables using the fewest valid pieces. Prefer the
+        # longer initial syllable on ties; explicit separators take precedence.
+        tails = {len(part): []}
+        for start in reversed(range(len(part))):
+            options = [[part[start:end], *tails[end]]
+                       for end in range(min(start + 6, len(part)), start, -1)
+                       if end in tails and PINYIN_SYLLABLE.fullmatch(part[start:end])]
+            if options:
+                tails[start] = min(options, key=len)
+        if 0 not in tails:
+            raise ValueError("Unrecognized pinyin. Check the reading and separate its syllables.")
+        result.extend(tails[0])
+    return result
+
+
+def pinyin_sound(syllable: str) -> str:
+    for onset, sound in (("zh", "j"), ("ch", "ch"), ("sh", "sh"),
+                         ("q", "ch"), ("x", "sh"), ("c", "ts"), ("z", "dz")):
+        if syllable.startswith(onset):
+            syllable = sound + syllable[len(onset):]
+            break
+    return syllable.replace("v", "u").replace("ao", "au").replace("ou", "o")
+
+
+def phonetic_match(syllables: list[str], name: str) -> dict:
+    source = "".join(map(pinyin_sound, syllables))
+    target = normalize(name)
+    target = re.sub(r"c(?=[eiy])", "s", target)
+    target = re.sub(r"ck|qu|c(?!h)", "k", target)
+    target = target.replace("sch", "sh").replace("ph", "f").replace("x", "ks")
+    target = re.sub(r"(.)\1+", r"\1", target)
+    beats = max(1, len(VOWELS.findall(target)))
+    segmental = 1 - edit_distance(source, target) / max(len(source), len(target))
+    rhythm = min(len(syllables), beats) / max(len(syllables), beats)
+    source_onset = re.match(r"[^aeiou]*", source)[0]
+    target_onset = re.match(r"[^aeiou]*", target)[0]
+    score = round(100 * (0.70 * segmental + 0.20 * rhythm + 0.10 * (source_onset == target_onset)))
+    return {"phonetic_score": score, "weak_phonetic_match": score < 65 or segmental < 0.5}
+
+
 def collision(left: str, right: str) -> str | None:
     a, b = normalize(left), normalize(right)
     if not a or not b:
@@ -102,10 +160,11 @@ def collision(left: str, right: str) -> str | None:
 
 
 def term_given_name(term: dict) -> str | None:
-    explicit = term.get("narrative_name")
+    explicit = term.get("localized_given_name") or term.get("narrative_name")
     if explicit:
         return explicit
-    target, surname = term.get("target", ""), term.get("family_name")
+    target = term.get("localized") or term.get("localized_full_name") or term.get("target", "")
+    surname = term.get("family_name")
     if surname and target.endswith(" " + surname):
         return target.removesuffix(" " + surname)
     if len(target.split()) == 1:
@@ -120,40 +179,59 @@ def load_cast(path: Path) -> tuple[list[CastName], list[str], set[str]]:
         raise ValueError("Expected a glossary JSON object.")
     cast, unclassified, seen = [], [], set()
 
-    def add(identity: str, given: str | None, tradition: str = "") -> None:
+    def add(identity: str, given: str | None, tradition: str = "", original: str = "") -> None:
         if not given:
             return
         key = identity, given.casefold()
         if key not in seen:
             seen.add(key)
-            cast.append(CastName(identity, given, tradition or ""))
+            cast.append(CastName(identity, given, tradition or "", original or ""))
 
-    if "terms" in raw:
-        for term in raw["terms"]:
-            if term.get("category") != "character":
-                continue
-            identity = term.get("character_id") or term.get("id") or term["source"]
-            given = term_given_name(term)
-            if not given:
-                unclassified.append(term["source"])
-            add(identity, given, term.get("name_tradition"))
-    elif "characters" in raw:
-        identity_by_alias = {}
-        for person in raw["characters"]:
-            identity = person.get("source_transliterated_name") or person["source"]
-            given = person.get("localized_given_name") or person.get("narrative_name")
-            add(identity, given, person.get("name_tradition"))
-            aliases = person.get("localized_aliases") or person.get("aliases") or []
-            for alias in aliases:
-                if isinstance(alias, dict) and alias.get("localized"):
-                    identity_by_alias[alias["source"]] = identity
-                    add(identity, alias["localized"])
-        for group in raw.get("preserved_religious_and_alias_forms", []):
-            for alias in group.get("localized_mappings", []):
-                identity = identity_by_alias.get(alias["source"], alias["source"])
-                add(identity, alias.get("localized_given_name"), alias.get("name_tradition"))
-    else:
+    if "terms" not in raw and "characters" not in raw:
         raise ValueError("Expected the novel glossary to contain terms or characters.")
+    owners = defaultdict(set)
+
+    def record(identity: str, row: dict, label: str) -> None:
+        given = term_given_name(row)
+        if given:
+            add(identity, given, row.get("name_tradition"), row.get("original_given_name"))
+        else:
+            unclassified.append(label)
+
+    people = [row for row in raw.get("terms", []) if row.get("category") == "character"]
+    for person in [*raw.get("characters", []), *people]:
+        source = person.get("source_transliterated_name") or person["source"]
+        identity = person.get("character_id") or person.get("id") or source
+        owners[source].add(identity)
+        record(identity, person, source)
+        for field in ("aliases", "localized_aliases", "localized_dharma_name", "localized_dharma_names"):
+            forms = person.get(field) or []
+            if isinstance(forms, (str, dict)):
+                forms = [forms]
+            for alias in forms:
+                if isinstance(alias, str):
+                    if field == "aliases":  # Source spellings in the translation glossary.
+                        owners[alias].add(identity)
+                        continue
+                    alias = {"localized": alias}
+                label = alias.get("source") or source
+                if alias.get("source"):
+                    owners[label].add(identity)
+                has_target = any(alias.get(k) for k in (
+                    "localized", "localized_given_name", "localized_full_name", "narrative_name", "target"
+                ))
+                if field != "aliases" or has_target:
+                    record(identity, {"family_name": person.get("family_name"), **alias}, label)
+
+    for group in raw.get("preserved_religious_and_alias_forms", []):
+        for alias in group.get("localized_mappings", []):
+            source = alias["source"]
+            linked = owners[source]
+            identity = alias.get("character_id")
+            if not identity and len(linked) > 1:
+                unclassified.append(source)
+            identity = identity or (next(iter(linked)) if len(linked) == 1 else source)
+            record(identity, alias, source)
 
     blocked = {normalize(name) for name in raw.get("blocked_given_names", [])}
     return cast, unclassified, blocked | FRANCHISE_NAMES
@@ -193,15 +271,28 @@ def review(cast: list[CastName], blocked: set[str]) -> dict:
         prefix = opening(entry.given)
         if len(prefix) == 3:
             prefixes[prefix].add(entry.identity)
+    weak, unreadable = [], []
+    for entry in cast:
+        if entry.original_given:
+            try:
+                match = phonetic_match(pinyin_syllables(entry.original_given), entry.given)
+            except ValueError:
+                unreadable.append(entry.identity)
+                continue
+            if match["weak_phonetic_match"]:
+                weak.append({"identity": entry.identity, "name": entry.given, **match})
     return {
         "collisions": pairs,
+        "weak_phonetic_matches": weak,
+        "unscored_original_readings": sorted(set(unreadable)),
         "crowded_openings": {key: sorted(ids) for key, ids in sorted(prefixes.items()) if len(ids) >= 3},
         "association_flags": sorted({n.given for n in cast if normalize(n.given) in blocked}),
     }
 
 
 def suggest(cast: list[CastName], pool: list[dict[str, str]], blocked: set[str],
-            gender: str, count: int, rng: random.Random) -> list[dict]:
+            gender: str, count: int, rng: random.Random, original_given_name: str | None = None) -> list[dict]:
+    syllables = pinyin_syllables(original_given_name) if original_given_name is not None else []
     distribution = tradition_counts(cast, pool)
     used_openings = defaultdict(set)
     for entry in cast:
@@ -213,15 +304,19 @@ def suggest(cast: list[CastName], pool: list[dict[str, str]], blocked: set[str],
             continue
         if len(used_openings[opening(given)]) >= 2 or any(collision(given, n.given) for n in cast):
             continue
-        groups[row["tradition"]].append(row)
+        match = phonetic_match(syllables, given) if syllables else {}
+        groups[row["tradition"]].append({**row, **match})
     for rows in groups.values():
         rng.shuffle(rows)
+        if syllables:
+            rows.sort(key=lambda row: row["phonetic_score"])
 
     choices, picked = [], Counter()
     while groups and len(choices) < count:
         order = sorted(groups)
         rng.shuffle(order)
-        tradition = min(order, key=lambda key: (picked[key], distribution[key]))
+        tradition = min(order, key=lambda key: (-groups[key][-1].get("phonetic_score", 0),
+                                                picked[key], distribution[key]))
         row = groups[tradition].pop()
         if not groups[tradition]:
             del groups[tradition]
@@ -229,6 +324,8 @@ def suggest(cast: list[CastName], pool: list[dict[str, str]], blocked: set[str],
             continue
         picked[tradition] += 1
         choices.append({"name": row["name"], "tradition": tradition, "source": DMNES + row["entry"]})
+        if syllables:
+            choices[-1].update(phonetic_score=row["phonetic_score"], weak_phonetic_match=row["weak_phonetic_match"])
     return choices
 
 
@@ -240,6 +337,7 @@ def main() -> None:
     generate.add_argument("--gender", required=True, choices=("male", "female"))
     generate.add_argument("--count", type=int, default=6)
     generate.add_argument("--seed", type=int, help="Reproduce a sample for review")
+    generate.add_argument("--original-given-name", help="Rank collision-free names against the given name in pinyin")
     for command in commands.choices.values():
         command.add_argument("glossary", type=Path)
     args = parser.parse_args()
@@ -249,14 +347,13 @@ def main() -> None:
         pool = load_pool()
         report = {"unclassified_character_targets": sorted(set(unclassified)),
                   "known_traditions": dict(sorted(tradition_counts(cast, pool).items()))}
-        if args.command == "review":
-            report.update(review(cast, blocked))
-        else:
+        report.update(review(cast, blocked))
+        if args.command == "suggest":
             if args.count < 1:
                 parser.error("--count must be positive")
             rng = random.SystemRandom() if args.seed is None else random.Random(args.seed)
             gender = {"male": "m", "female": "f"}[args.gender]
-            report["suggestions"] = suggest(cast, pool, blocked, gender, args.count, rng)
+            report["suggestions"] = suggest(cast, pool, blocked, gender, args.count, rng, args.original_given_name)
     except (OSError, ValueError, TypeError, KeyError) as error:
         parser.exit(2, f"Naming error: {error}\n")
     print(json.dumps(report, indent=2, ensure_ascii=True))

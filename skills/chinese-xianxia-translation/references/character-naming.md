@@ -14,10 +14,16 @@ Run these commands with the installed skill's `scripts` directory. Use the works
 
 ~~~text
 python scripts/medieval_names.py review path/to/glossary.json
-python scripts/medieval_names.py suggest path/to/glossary.json --gender female --count 6
+python scripts/medieval_names.py suggest path/to/glossary.json --gender female --original-given-name "Ai-da" --count 6
 ~~~
 
-The helper samples the local [DMNES name pool](../data/README.md) and favors traditions less represented in the known cast. It checks given names against the whole supplied glossary, including minor characters and explicit localized personal aliases. It screens duplicates, related forms, similar sounds and spellings, crowded openings, and a small list of identifiable franchise names. A glossary may also supply a top-level `blocked_given_names` array for project-specific exclusions. The commands return JSON to stdout. Use `--seed` for a repeatable draw.
+Pass the source-supported Mandarin pinyin of the **given name alone**. Joined pinyin, tone marks, tone numbers, and syllables separated by spaces, hyphens or apostrophes are accepted. For example, `Xi'an` has two syllables and `Xian` has one. If the reading is unknown, omit the option for a tradition-balanced sample and record the uncertainty for review.
+
+The helper filters the local [DMNES name pool](../data/README.md) against the entire supplied cast before ranking. It screens duplicates, related spellings, similar consonant sounds, repeated openings, and known franchise associations. Use `blocked_given_names` for additional exclusions. Each character's localized personal aliases and Dharma names also reserve their sounds. Source-only aliases establish identity links. Supply a shared `character_id` only for proven identities. Explicit given names or known surnames resolve multiword targets. Check unresolved boundaries manually before approving any candidate.
+
+Collision-free candidates are ranked by approximate reading, syllable count and initial sound. Less-represented traditions break score ties. Use `--seed` for repeatable results. The 0–100 score estimates resemblance under an English reading. It does not reconstruct medieval pronunciation, Mandarin tones, or stress. Read the shortlist aloud. When all plausible matches conflict, choose a distinguishable historical name and explain the trade-off.
+
+Both commands report existing cross-character collisions. Review suggestions marked `weak_phonetic_match` manually. For approved entries that already declare `original_given_name`, review also reports weak matches and unusable readings. An absent source reading remains unscored. These read-only reports never revise an approved mapping.
 
 Review any `unclassified_character_targets` before approving suggestions. The helper needs an explicit narration name or surname to resolve the given-name boundary in a multiword legacy target. Use narrative evidence to supply missing boundaries for established localized names. Leave pinyin-only targets and unresolved cases as recorded. Read similar names aloud and reject names strongly associated with existing fictional characters. The pool groups are editorial, and the heuristics will miss some variants across languages. If the filters return too few suggestions, use another documented historical candidate and run review again.
 
