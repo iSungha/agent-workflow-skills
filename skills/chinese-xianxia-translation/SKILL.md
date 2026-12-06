@@ -26,6 +26,8 @@ For localized given names, rank historical candidates against the original given
 
 Use the same novel glossary across modes.
 
+For translation with either naming convention, use [terminology localization](references/terminology-localization.md) to choose English terms and format named abilities in context. Use the same policy for chapter review or a requested terminology review. In review-only work, report uncertain meanings and conflicts with their source evidence.
+
 1. Follow the [local workflow](references/workflow.md) to stage the requested chapters and check which ones need work. Keep the source files intact.
 2. Build or update the book's glossary from Chinese evidence. Save canonical English renderings, source-supported aliases, identity evidence, and unresolved distinctions. Treat earlier English versions as tentative terminology hints and use the Chinese to establish meaning, identity, gender, and continuity.
 3. Translate one chapter at a time in source order. Load its glossary terms and use adjacent authorized chapters for context as needed. For localized names, use the approved given name in ordinary narration and the given name plus Chinese surname where the context warrants a full name.

@@ -9,6 +9,8 @@
 
 ## Maintain the glossary
 
+Apply the [terminology localization policy](terminology-localization.md) when classifying arts, individual forms, teachings, rituals, and cultivation concepts. Check existing approved terms and variants before proposing a new target.
+
 Codex reads the authorized Chinese text and saves a term once its form and meaning are supported. Use a stable `id`, Chinese `source`, canonical English `target`, and `category`. Add `aliases` when the source ties them to the same identity. Record `gender` as `male`, `female`, `nonbinary`, or `unknown` from explicit evidence. Add `confidence` (`low`, `medium`, or `high`), `frequency`, `evidence_refs` with chapter and paragraph cues, and `notes` for unresolved distinctions.
 
 Track recurring characters, places, organizations, cultivation ranks, techniques, rituals, spells, artifacts, creatures, and titles. Use stable descriptive English for terms. Use pinyin for original names mode and see [character naming](character-naming.md) for localized given names. Record the approved rendering against the original Chinese identity in the same glossary. Keep ambiguous surface forms unresolved until the Chinese supports a distinction.
@@ -19,7 +21,7 @@ After glossary changes, run `python scripts/glossary.py count-frequencies "<work
 
 1. Read all of the current Chinese chapter and its glossary terms. Translate in the active Codex session in source order. Keep paragraph and dialogue boundaries and preserve the source's meaning, pacing, ambiguity, and register.
 2. Start the Markdown output with `# Chapter N: English title` when the source has a title, followed by a blank line and blank-line-separated paragraphs. For a titleless chapter, use `# Chapter N`. Keep source chapter numbers. For a plain-text export, place each chapter heading in its own paragraph without the Markdown marker.
-3. Compare each English paragraph with the Chinese. Check omissions, additions, speakers, viewpoint, negation, quantities, gender, pronouns, names, terminology, and setting details. Correct errors before acceptance.
+3. Compare each English paragraph with the Chinese. Check omissions, additions, speakers, viewpoint, negation, quantities, gender, pronouns, names, terminology, and setting details. Correct errors before acceptance. For named abilities, check each learning, invocation, or activation against the policy's bracket examples. Flag conflicts in meaning or hierarchy with a chapter and paragraph cue.
 4. Write `output_chunkNNNN.md`. Use the project's structural checks if available. Call `manifest.validate_for_merge(work_dir)` before assembling a collection to check staged sources and translated files and obtain the outputs in manifest order.
 5. After semantic review, run `python scripts/run_state.py record "<work-dir>" chunk0001` for the accepted chunk ID. Run `plan` again before continuing or resuming.
 
