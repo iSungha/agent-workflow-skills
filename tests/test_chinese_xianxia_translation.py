@@ -1,6 +1,7 @@
 """Exercise the packaged translation bookkeeping on fictional chapters."""
 
 import json
+import random
 from pathlib import Path
 import runpy
 import subprocess
@@ -110,6 +111,73 @@ class ChineseXianxiaTranslationTests(unittest.TestCase):
             self.assertTrue(all(item["source"].startswith("https://dmnes.org/2023/1/name/") for item in suggestions))
             self.assertFalse(set(names) & {item["name"] for item in suggestions})
             self.assertEqual(glossary_file.read_bytes(), original)
+
+    def test_phonetic_suggestions_filter_other_identities_before_ranking(self):
+        # Each fixture describes the same fictional cast in one supported schema.
+        for key in ("terms", "characters"):
+            with self.subTest(schema=key), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "glossary.json"
+                first = {"source": "First", "character_id": "one", "narrative_name": "Roderic",
+                         "localized_aliases": ["Eadric"], "original_given_name": "Qi"}
+                second = {"source": "Second", "character_id": "two", "narrative_name": "Edric",
+                          "aliases": [{"source": "Other name", "localized": "Roderick"}],
+                          "localized_dharma_name": "Ida"}
+                rows = [dict(row, category="character") for row in (first, second)]
+                raw = {key: rows, "preserved_religious_and_alias_forms": [
+                    {"localized_mappings": [{"source": "Other name", "localized_given_name": "Roderick"}]}]}
+                args = ("--gender", "female", "--original-given-name", "Àidá", "--seed", "8")
+                path.write_text(json.dumps({key: []}), encoding="utf-8")
+                empty = json.loads(self.run_script("medieval_names.py", "suggest", str(path), *args))
+                self.assertEqual(empty["suggestions"][0]["name"], "Ida")
+                self.assertFalse(empty["suggestions"][0]["weak_phonetic_match"])
+
+                original = json.dumps(raw).encode()
+                path.write_bytes(original)
+                result = json.loads(self.run_script("medieval_names.py", "suggest", str(path), *args))
+                review = json.loads(self.run_script("medieval_names.py", "review", str(path)))
+                pairs = [set(item["names"]) for item in review["collisions"]]
+                self.assertCountEqual(pairs, [{"Roderic", "Roderick"}, {"Eadric", "Edric"}])
+                self.assertEqual(review["collisions"], result["collisions"])
+                self.assertEqual([r["identity"] for r in review["weak_phonetic_matches"]], ["one"])
+                options = result["suggestions"]
+                self.assertNotIn("Ida", [r["name"] for r in options])
+                scores = [r["phonetic_score"] for r in options]
+                self.assertEqual(scores, sorted(scores, reverse=True))
+                self.assertTrue(any(r["weak_phonetic_match"] for r in options))
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_near_matches_to_localized_aliases_are_ineligible(self):
+        names = runpy.run_path(str(SCRIPTS / "medieval_names.py"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "glossary.json"
+            path.write_text(json.dumps({"characters": [
+                {"source": "Fictional elder", "narrative_name": "Magnus",
+                 "localized_aliases": ["Roderic"]}],
+                "preserved_religious_and_alias_forms": [{"localized_mappings": [
+                    {"source": "Fictional monk", "localized_given_name": "Eadric"}]}]}))
+            cast, _, blocked = names["load_cast"](path)
+            pool = [{"name": n, "entry": n, "gender": "m", "tradition": "synthetic"}
+                    for n in ("Roderick", "Edric", "Otto")]
+            for source in ("Luo-de-li", "Yi-de-li"):
+                options = names["suggest"](cast, pool, blocked, "m", 3, random.Random(1), source)
+                self.assertEqual([o["name"] for o in options], ["Otto"])
+
+    def test_pinyin_reading_and_rhythm(self):
+        names = runpy.run_path(str(SCRIPTS / "medieval_names.py"))
+        syllables = names["pinyin_syllables"]
+        match = names["phonetic_match"]
+        for spelling in ("Zhìwēi", "Zhi4wei1", "Zhi-wei", "zhi wei"):
+            self.assertEqual(syllables(spelling), ["zhi", "wei"])
+        self.assertEqual(syllables("Xī’ān"), ["xi", "an"])
+        self.assertEqual(syllables("Xiān"), ["xian"])
+        self.assertEqual(syllables("Lǚ"), syllables("Lu:3"))
+        self.assertGreater(match(syllables("Qi"), "Chi")["phonetic_score"],
+                           match(syllables("Qi"), "Quentin")["phonetic_score"])
+        self.assertGreater(match(syllables("Sai-la"), "Saila")["phonetic_score"],
+                           match(syllables("Sa-i-la"), "Saila")["phonetic_score"])
+        for invalid in ("", "明", "Li9", "Sa/r", "bbb"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                syllables(invalid)
 
     def test_medieval_naming_reports_missing_and_malformed_glossaries(self):
         with tempfile.TemporaryDirectory() as directory:

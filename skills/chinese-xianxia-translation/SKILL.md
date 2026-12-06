@@ -22,7 +22,9 @@ Select the requested mode. If unspecified, follow the novel's established naming
 - **Naming review:** Review the existing character mappings and report collisions or suggestions without editing files. See [character naming](references/character-naming.md).
 - **Original names:** Follow the translation steps below with stable pinyin names in source order, or the source convention the reader specifies.
 
-Use the same novel glossary across modes. An established mapping requires explicit authorization to change.
+For localized given names, rank historical candidates against the original given name in pinyin. Screen the whole glossary, including other characters' localized aliases and Dharma names, before choosing by sound and syllable rhythm. Flag weak matches and existing collisions for manual review. Keep approved mappings until the user authorizes a specific revision.
+
+Use the same novel glossary across modes.
 
 1. Follow the [local workflow](references/workflow.md) to stage the requested chapters and check which ones need work. Keep the source files intact.
 2. Build or update the book's glossary from Chinese evidence. Save canonical English renderings, source-supported aliases, identity evidence, and unresolved distinctions. Treat earlier English versions as tentative terminology hints and use the Chinese to establish meaning, identity, gender, and continuity.
