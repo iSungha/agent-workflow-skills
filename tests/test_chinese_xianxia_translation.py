@@ -74,6 +74,54 @@ class ChineseXianxiaTranslationTests(unittest.TestCase):
             self.assertEqual(revised["translation_chunk_ids"], ["chunk0001"])
             self.assertEqual(revised["unchanged_chunk_ids"], ["chunk0002"])
 
+    def test_medieval_naming_reads_glossary_and_screens_candidates(self):
+        names = ["Aldric", "Eldric", "Edric", "Theodoric", "Theodgar", "Theodwin", "Ranni"]
+        with tempfile.TemporaryDirectory() as directory:
+            glossary_file = Path(directory) / "glossary.json"
+            glossary = {
+                "version": 2,
+                "terms": [
+                    {
+                        "id": f"fictional-{index}",
+                        "source": f"Fictional character {index}",
+                        "target": f"{name} Lin",
+                        "narrative_name": name,
+                        "category": "character",
+                    }
+                    for index, name in enumerate(names)
+                ],
+            }
+            original = json.dumps(glossary).encode("utf-8")
+            glossary_file.write_bytes(original)
+            review = json.loads(self.run_script("medieval_names.py", "review", str(glossary_file)))
+            pairs = {frozenset(item["names"]) for item in review["collisions"]}
+            for family in (names[:3], names[3:6]):
+                for name in family[1:]:
+                    self.assertIn(frozenset((family[0], name)), pairs)
+            self.assertEqual(review["association_flags"], ["Ranni"])
+            self.assertIn("the", review["crowded_openings"])
+
+            args = ("suggest", str(glossary_file), "--gender", "female", "--count", "7", "--seed", "17")
+            result = self.run_script("medieval_names.py", *args)
+            self.assertEqual(result, self.run_script("medieval_names.py", *args))
+            suggestions = json.loads(result)["suggestions"]
+            self.assertEqual(len(suggestions), 7)
+            self.assertEqual(len({item["tradition"] for item in suggestions}), 7)
+            self.assertTrue(all(item["source"].startswith("https://dmnes.org/2023/1/name/") for item in suggestions))
+            self.assertFalse(set(names) & {item["name"] for item in suggestions})
+            self.assertEqual(glossary_file.read_bytes(), original)
+
+    def test_medieval_naming_reports_missing_and_malformed_glossaries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            glossary_file = Path(directory) / "glossary.json"
+            for malformed in (False, True):
+                if malformed:
+                    glossary_file.write_text("[", encoding="utf-8")
+                with self.subTest(malformed=malformed), self.assertRaises(subprocess.CalledProcessError) as error:
+                    self.run_script("medieval_names.py", "review", str(glossary_file))
+                self.assertEqual(error.exception.returncode, 2)
+                self.assertIn("Naming error:", error.exception.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
