@@ -25,7 +25,7 @@ These portable Agent Skills work with Codex and other compatible coding agents. 
 | [Grounded Output Evaluator](skills/grounded-output-evaluator/README.md) | Testing AI answers against supplied source material | Claim-level support findings and repeatable regression results |
 | [Agent Task Handoff](skills/agent-task-handoff/README.md) | Turning a rough development request into a prompt for Codex or Claude Code | A ready-to-review execution prompt with scope, acceptance checks, and approval boundaries |
 | [Orphene](skills/orphene/README.md) | Comparing Canadian personal finance options for saving, debt, investing, or major purchases | A sourced comparison with cash-flow effects, risks, and next steps |
-| [Chinese Xianxia Translation](skills/chinese-xianxia-translation/README.md) | Translating Chinese raw webnovel chapters into English | Reviewed chapter translations, a persistent glossary, and resumable progress |
+| [Chinese Xianxia Translation](skills/chinese-xianxia-translation/README.md) | Translating Chinese webnovels, localizing given names, or reviewing a cast | Reviewed chapters or naming findings backed by the novel glossary |
 
 Choose Design to Code when an approved handoff drives the implementation, Frontend Engineering when the task changes application behavior, or Frontend Refactoring when the task changes structure while preserving behavior. Mobile UI Engineering covers native runtime and platform behavior. Use the Visual UI Evidence Auditor when the deliverable is a review of a rendered interface. Each skill can be used independently.
 
