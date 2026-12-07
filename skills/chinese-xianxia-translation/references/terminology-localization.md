@@ -4,6 +4,8 @@ Use this policy during translation and source-to-English chapter review, whether
 
 ## Choose the English term from the scene
 
+Treat surface matching as candidate discovery only. Resolve ambiguous terms using the sentence, narrative referent, grammar and glossary evidence before replacing them. Retain the source when the sense remains uncertain. Check articles, number and hierarchy so a target containing a number does not repeat a source quantity; for example, avoid “72 kinds of 72 Ultimate Arts.” Preserve the original quantity and meaning.
+
 Identify what the source describes, who can use it, and how it relates to other teachings. Prefer clear English for martial and Taoist arts, skills, supernatural abilities, rituals, and cultivation concepts. Keep an established English name when it reads clearly. Preserve imagery, allusions, lineage, ranks, prerequisites, and limits. Retain meaningful concepts such as Dao, Dharma, Karma, and Samsara. A reference to Taoist practice alone does not establish a spell or an activation.
 
 | Word | Use when the source describes |

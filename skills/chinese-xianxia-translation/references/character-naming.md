@@ -1,5 +1,9 @@
 # Character naming
 
+## Resolve occurrences before replacement
+
+Use surrounding narrative, speaker, identity, grammar and glossary evidence to identify each occurrence. A standalone name can also be an ordinary word, cultivation term, organization or another person's name. String matching is a candidate search only; never replace an ambiguous occurrence solely because its spelling matches. Preserve distinct secular names, Dharma names and aliases, and do not collapse identities without evidence. Leave uncertain occurrences unchanged and record them for review. Compare every edited span with its source context.
+
 ## Use the novel glossary
 
 Choose the novel's established glossary and read its policies first. Use the same file for translation, name-only localization, and review. A project with an existing localization profile uses that profile as the authority for names. Keep any preexisting translation glossary entries synchronized for per-chapter context and checkpointing. Do not create a new cast tracker.
