@@ -112,7 +112,7 @@ class ChineseXianxiaTranslationTests(unittest.TestCase):
             self.assertFalse(set(names) & {item["name"] for item in suggestions})
             self.assertEqual(glossary_file.read_bytes(), original)
 
-    def test_phonetic_suggestions_filter_other_identities_before_ranking(self):
+    def test_suggestions_filter_other_identities_before_ranking(self):
         # Each fixture describes the same fictional cast in one supported schema.
         for key in ("terms", "characters"):
             with self.subTest(schema=key), tempfile.TemporaryDirectory() as directory:
@@ -125,7 +125,7 @@ class ChineseXianxiaTranslationTests(unittest.TestCase):
                 rows = [dict(row, category="character") for row in (first, second)]
                 raw = {key: rows, "preserved_religious_and_alias_forms": [
                     {"localized_mappings": [{"source": "Other name", "localized_given_name": "Roderick"}]}]}
-                args = ("--gender", "female", "--original-given-name", "Àidá", "--seed", "8")
+                args = ("--gender", "female", "--original-given-name", "I-da")
                 path.write_text(json.dumps({key: []}), encoding="utf-8")
                 empty = json.loads(self.run_script("medieval_names.py", "suggest", str(path), *args))
                 self.assertEqual(empty["suggestions"][0]["name"], "Ida")
@@ -141,10 +141,54 @@ class ChineseXianxiaTranslationTests(unittest.TestCase):
                 self.assertEqual([r["identity"] for r in review["weak_phonetic_matches"]], ["one"])
                 options = result["suggestions"]
                 self.assertNotIn("Ida", [r["name"] for r in options])
-                scores = [r["phonetic_score"] for r in options]
-                self.assertEqual(scores, sorted(scores, reverse=True))
+                self.assertEqual(options[0]["initial"], "d")
+                self.assertEqual(options[0]["pinyin_letter_position"], 2)
                 self.assertTrue(any(r["weak_phonetic_match"] for r in options))
                 self.assertEqual(path.read_bytes(), original)
+
+    def test_suggestions_try_unused_pinyin_letters_in_order(self):
+        names = runpy.run_path(str(SCRIPTS / "medieval_names.py"))
+        cast_name = names["CastName"]
+        pool = [{"name": name, "entry": name, "gender": "f", "tradition": "synthetic"}
+                for name in ("Ida", "Daria", "Hilda", "Alba")]
+        occupied = [cast_name("one", "Astrid"), cast_name("one", "Amata"),
+                    cast_name("one", "Ione"), cast_name("two", "Dorothea")]
+        steps = [
+            ([], "Alba", 1),
+            (occupied[:2], "Ida", 2),
+            (occupied[:3], "Daria", 3),
+            (occupied, "Hilda", None),
+        ]
+        for cast, expected, position in steps:
+            with self.subTest(expected=expected):
+                suggestions = names["suggest"](cast, pool, set(), "f", 4, original_given_name="Ài-da4")
+                self.assertEqual(suggestions[0]["name"], expected)
+                self.assertEqual(suggestions[0]["pinyin_letter_position"], position)
+                self.assertEqual(suggestions, names["suggest"](
+                    cast, list(reversed(pool)), set(), "f", 4, original_given_name="Ai Da"
+                ))
+        self.assertLess(
+            names["phonetic_match"](["ai", "da"], "Alba")["phonetic_score"],
+            names["phonetic_match"](["ai", "da"], "Ida")["phonetic_score"],
+        )
+        missing_first = names["suggest"]([], pool, set(), "f", 1, original_given_name="Qi")
+        self.assertEqual(missing_first[0]["name"], "Ida")
+        self.assertEqual(missing_first[0]["pinyin_letter_position"], 2)
+
+    def test_suggestions_reuse_the_least_occupied_initial_when_needed(self):
+        names = runpy.run_path(str(SCRIPTS / "medieval_names.py"))
+        cast_name = names["CastName"]
+        cast = [
+            cast_name("one", "Astrid"),
+            cast_name("one", "Amata"),
+            cast_name("two", "Hawise"),
+            cast_name("three", "Helen"),
+        ]
+        pool = [{"name": name, "entry": name, "gender": "f", "tradition": "synthetic"}
+                for name in ("Alba", "Hilda")]
+        suggestions = names["suggest"](cast, pool, set(), "f", 2, original_given_name="Hua")
+        self.assertEqual([(row["name"], row["initial_uses"]) for row in suggestions],
+                         [("Alba", 1), ("Hilda", 2)])
 
     def test_near_matches_to_localized_aliases_are_ineligible(self):
         names = runpy.run_path(str(SCRIPTS / "medieval_names.py"))

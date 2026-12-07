@@ -10,6 +10,8 @@ Choose the novel's established glossary and read its policies first. Use the sam
 
 ## Suggest and review
 
+Handle new characters in order of first appearance in the source, including their order within a chapter. Resolve aliases to an established identity before proposing any new name. Run the helper for one character at a time against the current cast and record each approved choice in the same glossary before choosing the next. Previously approved mappings reserve their names and initials regardless of when those characters appear.
+
 Run these commands with the installed skill's `scripts` directory. Use the workspace copy when working on the skill itself.
 
 ~~~text
@@ -17,11 +19,15 @@ python scripts/medieval_names.py review path/to/glossary.json
 python scripts/medieval_names.py suggest path/to/glossary.json --gender female --original-given-name "Ai-da" --count 6
 ~~~
 
-Pass the source-supported Mandarin pinyin of the **given name alone**. Joined pinyin, tone marks, tone numbers, and syllables separated by spaces, hyphens or apostrophes are accepted. For example, `Xi'an` has two syllables and `Xian` has one. If the reading is unknown, omit the option for a tradition-balanced sample and record the uncertainty for review.
+Pass the source-supported Mandarin pinyin of the **given name alone**. Joined pinyin, tone marks, tone numbers, and syllables separated by spaces, hyphens or apostrophes are accepted. For example, `Xi'an` has two syllables and `Xian` has one. If the reading is unknown, omit the option for a tradition-balanced shortlist and record the uncertainty for review.
 
 The helper filters the local [DMNES name pool](../data/README.md) against the entire supplied cast before ranking. It screens duplicates, related spellings, similar consonant sounds, repeated openings, and known franchise associations. Use `blocked_given_names` for additional exclusions. Each character's localized personal aliases and Dharma names also reserve their sounds. Source-only aliases establish identity links. Supply a shared `character_id` only for proven identities. Explicit given names or known surnames resolve multiword targets. Check unresolved boundaries manually before approving any candidate.
 
-Collision-free candidates are ranked by approximate reading, syllable count and initial sound. Less-represented traditions break score ties. Use `--seed` for repeatable results. The 0–100 score estimates resemblance under an English reading. It does not reconstruct medieval pronunciation, Mandarin tones, or stress. Read the shortlist aloud. When all plausible matches conflict, choose a distinguishable historical name and explain the trade-off.
+1. Try the first letter of the pinyin as the European name's initial. If the initial is occupied or has no eligible candidate, continue through the later letters. Ignore tones and separators. Try repeated letters once. For a fictional character with the given name `Ai-da`, try A, then I, then D.
+2. After those letters run out, prefer the initials used by the fewest characters across the cast. An initial may be reused if the proposed name passes all collision checks. A localized alias or Dharma name reserves its initial. Each identity counts once for each initial it uses.
+3. Use phonetic resemblance to rank candidates at the same letter priority or fallback count. Less-represented traditions and stable name order break ties. Identical inputs produce the same shortlist by default. Use `--seed` to vary otherwise tied choices reproducibly.
+
+The shortlist includes the candidate's `initial`, `initial_uses` across the cast, and `pinyin_letter_position` counting from 1, or `null` for a letter absent from the given name. The phonetic score estimates resemblance under an English reading. Read the shortlist aloud and check historical pronunciation where it affects distinguishability.
 
 Both commands report existing cross-character collisions. Review suggestions marked `weak_phonetic_match` manually. For approved entries that already declare `original_given_name`, review also reports weak matches and unusable readings. An absent source reading remains unscored. These read-only reports never revise an approved mapping.
 

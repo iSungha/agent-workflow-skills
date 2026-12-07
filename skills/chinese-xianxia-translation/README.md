@@ -29,6 +29,8 @@ Copy the full **chinese-xianxia-translation** folder into your Codex skills dire
 
 Translation produces English chapter files and checkpoints. Naming only produces an edited reading copy and reuses the same glossary. Naming review reports possible collisions without updating files. Use [the translation workflow](references/workflow.md) or the [character naming guide](references/character-naming.md).
 
+Choose names in first-appearance order. The helper tries unused initials in the order of the original pinyin given name, then favors initials used by the fewest characters. It checks the full cast for collisions and uses phonetic resemblance to rank candidates at the same priority.
+
 ## Pro tip: Western first names
 
 If pinyin given names are hard to tell apart, add this prompt to your request. This example is fictional.
