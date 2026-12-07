@@ -22,7 +22,7 @@ Select the requested mode. If unspecified, follow the novel's established naming
 - **Naming review:** Review the existing character mappings and report collisions or suggestions without editing files. See [character naming](references/character-naming.md).
 - **Original names:** Follow the translation steps below with stable pinyin names in source order, or the source convention the reader specifies.
 
-For localized given names, rank historical candidates against the original given name in pinyin. Screen the whole glossary, including other characters' localized aliases and Dharma names, before choosing by sound and syllable rhythm. Flag weak matches and existing collisions for manual review. Keep approved mappings until the user authorizes a specific revision.
+Choose localized given names in order of first appearance. Use the naming helper to try unused initials in the order of the original pinyin given name, then favor the least-used eligible initials. Compare phonetic resemblance within the same priority. Screen the whole glossary, including localized aliases and Dharma names, and preserve Chinese surnames and approved mappings. Flag weak matches and collisions for review.
 
 Use the same novel glossary across modes.
 

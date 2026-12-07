@@ -291,41 +291,58 @@ def review(cast: list[CastName], blocked: set[str]) -> dict:
 
 
 def suggest(cast: list[CastName], pool: list[dict[str, str]], blocked: set[str],
-            gender: str, count: int, rng: random.Random, original_given_name: str | None = None) -> list[dict]:
+            gender: str, count: int, rng: random.Random | None = None,
+            original_given_name: str | None = None) -> list[dict]:
     syllables = pinyin_syllables(original_given_name) if original_given_name is not None else []
+    letter_positions = {}
+    for position, letter in enumerate("".join(syllables).replace("v", "u"), start=1):
+        letter_positions.setdefault(letter, position)
+
     distribution = tradition_counts(cast, pool)
     used_openings = defaultdict(set)
+    used_initials = defaultdict(set)
     for entry in cast:
-        used_openings[opening(entry.given)].add(entry.identity)
-    groups = defaultdict(list)
+        prefix = opening(entry.given)
+        if prefix:
+            used_openings[prefix].add(entry.identity)
+            used_initials[prefix[0]].add(entry.identity)
+
+    candidates = []
     for row in pool:
         given = row["name"]
-        if row["gender"] != gender or normalize(given) in blocked:
+        normalized = normalize(given)
+        if row["gender"] != gender or not normalized or normalized in blocked:
             continue
         if len(used_openings[opening(given)]) >= 2 or any(collision(given, n.given) for n in cast):
             continue
-        match = phonetic_match(syllables, given) if syllables else {}
-        groups[row["tradition"]].append({**row, **match})
-    for rows in groups.values():
-        rng.shuffle(rows)
+        candidate = {"name": given, "tradition": row["tradition"], "source": DMNES + row["entry"]}
         if syllables:
-            rows.sort(key=lambda row: row["phonetic_score"])
+            initial = normalized[0]
+            candidate.update(phonetic_match(syllables, given))
+            candidate.update(initial=initial, initial_uses=len(used_initials[initial]),
+                             pinyin_letter_position=letter_positions.get(initial))
+        candidates.append(candidate)
+    candidates.sort(key=lambda row: (normalize(row["name"]), row["name"], row["tradition"], row["source"]))
+    if rng is not None:
+        rng.shuffle(candidates)
 
     choices, picked = [], Counter()
-    while groups and len(choices) < count:
-        order = sorted(groups)
-        rng.shuffle(order)
-        tradition = min(order, key=lambda key: (-groups[key][-1].get("phonetic_score", 0),
-                                                picked[key], distribution[key]))
-        row = groups[tradition].pop()
-        if not groups[tradition]:
-            del groups[tradition]
-        if any(collision(row["name"], prior["name"]) for prior in choices):
-            continue
-        picked[tradition] += 1
-        choices.append({"name": row["name"], "tradition": tradition, "source": DMNES + row["entry"]})
-        if syllables:
-            choices[-1].update(phonetic_score=row["phonetic_score"], weak_phonetic_match=row["weak_phonetic_match"])
+
+    def rank(row: dict) -> tuple:
+        initial_uses = row.get("initial_uses", 0)
+        position = row.get("pinyin_letter_position")
+        # Unused pinyin letters come first in source order. If none qualify,
+        # any initial is eligible in order of representation in the cast.
+        initial_rank = (0, position) if initial_uses == 0 and position is not None else (1, initial_uses)
+        tradition = row["tradition"]
+        return (*initial_rank, -row.get("phonetic_score", 0), picked[tradition], distribution[tradition])
+
+    while candidates and len(choices) < count:
+        choice = min(candidates, key=rank)
+        candidates.remove(choice)
+        choices.append(choice)
+        picked[choice["tradition"]] += 1
+        candidates = [row for row in candidates if not collision(row["name"], choice["name"])]
     return choices
 
 
@@ -333,11 +350,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("review", help="Find collision and association risks")
-    generate = commands.add_parser("suggest", help="Sample historical given names without editing the glossary")
+    generate = commands.add_parser("suggest", help="Rank historical given names without editing the glossary")
     generate.add_argument("--gender", required=True, choices=("male", "female"))
     generate.add_argument("--count", type=int, default=6)
-    generate.add_argument("--seed", type=int, help="Reproduce a sample for review")
-    generate.add_argument("--original-given-name", help="Rank collision-free names against the given name in pinyin")
+    generate.add_argument("--seed", type=int, help="Apply a reproducible order to otherwise tied names")
+    generate.add_argument("--original-given-name", help="Try unused initials in the order of the pinyin given name")
     for command in commands.choices.values():
         command.add_argument("glossary", type=Path)
     args = parser.parse_args()
@@ -351,7 +368,7 @@ def main() -> None:
         if args.command == "suggest":
             if args.count < 1:
                 parser.error("--count must be positive")
-            rng = random.SystemRandom() if args.seed is None else random.Random(args.seed)
+            rng = None if args.seed is None else random.Random(args.seed)
             gender = {"male": "m", "female": "f"}[args.gender]
             report["suggestions"] = suggest(cast, pool, blocked, gender, args.count, rng, args.original_given_name)
     except (OSError, ValueError, TypeError, KeyError) as error:
