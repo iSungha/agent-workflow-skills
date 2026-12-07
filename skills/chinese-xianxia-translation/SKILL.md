@@ -26,6 +26,8 @@ Choose localized given names in order of first appearance. Use the naming helper
 
 Use the same novel glossary across modes.
 
+Resolve standalone personal names and ambiguous terms using grammatical and narrative context before each replacement. String matching finds candidates; it cannot authorize an edit. Preserve distinct secular names, Dharma names, aliases, surnames and titles, and leave uncertain occurrences unchanged for review. Check quantities and surrounding grammar when applying terminology.
+
 For translation with either naming convention, use [terminology localization](references/terminology-localization.md) to choose English terms and format named abilities in context. Use the same policy for chapter review or a requested terminology review. In review-only work, report uncertain meanings and conflicts with their source evidence.
 
 1. Follow the [local workflow](references/workflow.md) to stage the requested chapters and check which ones need work. Keep the source files intact.
