@@ -16,8 +16,10 @@ Run these commands with the installed skill's `scripts` directory. Use the works
 
 ~~~text
 python scripts/medieval_names.py review path/to/glossary.json
-python scripts/medieval_names.py suggest path/to/glossary.json --gender female --original-given-name "Ai-da" --count 6
+python scripts/medieval_names.py suggest path/to/glossary.json --gender female --original-given-name "Ai-da" --novel-salt "fictional-book" --character-id "Yan Aida" --count 6
 ~~~
+
+Use the same `--novel-salt` for every character in the book, such as a stable project slug. Use the character's canonical original full name or established source ID as `--character-id`. When two characters share a spelling, use their separate stable IDs. Keep both values independent of paths, chapter numbers, and localized spellings. The pair seeds the draw without writing to the glossary. With the same inputs and eligible pool, the draw repeats. Earlier accepted names can change eligibility for later characters.
 
 Pass the source-supported Mandarin pinyin of the **given name alone**. Joined pinyin, tone marks, tone numbers, and syllables separated by spaces, hyphens or apostrophes are accepted. For example, `Xi'an` has two syllables and `Xian` has one. If the reading is unknown, omit the option for a tradition-balanced shortlist and record the uncertainty for review.
 
@@ -25,7 +27,9 @@ The helper filters the local [DMNES name pool](../data/README.md) against the en
 
 1. Try the first letter of the pinyin as the European name's initial. If the initial is occupied or has no eligible candidate, continue through the later letters. Ignore tones and separators. Try repeated letters once. For a fictional character with the given name `Ai-da`, try A, then I, then D.
 2. After those letters run out, prefer the initials used by the fewest characters across the cast. An initial may be reused if the proposed name passes all collision checks. A localized alias or Dharma name reserves its initial. Each identity counts once for each initial it uses.
-3. Use phonetic resemblance to rank candidates at the same letter priority or fallback count. Less-represented traditions and stable name order break ties. Identical inputs produce the same shortlist by default. Use `--seed` to vary otherwise tied choices reproducibly.
+3. Draw among the candidates at the best available letter priority or fallback count. Give more weight to closer phonetic matches and less-represented traditions. A weak match remains eligible when it is readable and distinctive. For a vetted shortlist, repeat `--readable-name NAME` for each readable candidate in the historical pool. Apply the same initial and collision checks to that list.
+
+Use the first suitable draw and record it when approved. An optional `--seed` varies the draw reproducibly for review. Older calls that omit both identity options still use deterministic ranking, with `--seed` ordering otherwise tied names.
 
 The shortlist includes the candidate's `initial`, `initial_uses` across the cast, and `pinyin_letter_position` counting from 1, or `null` for a letter absent from the given name. The phonetic score estimates resemblance under an English reading. Read the shortlist aloud and check historical pronunciation where it affects distinguishability.
 

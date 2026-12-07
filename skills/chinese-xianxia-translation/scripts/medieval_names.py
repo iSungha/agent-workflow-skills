@@ -10,6 +10,7 @@ import argparse
 from collections import Counter, defaultdict
 import csv
 from dataclasses import dataclass
+import hashlib
 from itertools import combinations
 import json
 from pathlib import Path
@@ -290,9 +291,18 @@ def review(cast: list[CastName], blocked: set[str]) -> dict:
     }
 
 
+def identity_rng(novel_salt: str, character_id: str, seed: int | None = None) -> random.Random:
+    parts = [unicodedata.normalize("NFC", value.strip()) for value in (novel_salt, character_id)]
+    if not all(parts):
+        raise ValueError("Provide a nonempty novel salt and original character identity.")
+    payload = json.dumps(["character-naming", *parts, seed], ensure_ascii=False)
+    return random.Random(int.from_bytes(hashlib.sha256(payload.encode("utf-8")).digest(), "big"))
+
+
 def suggest(cast: list[CastName], pool: list[dict[str, str]], blocked: set[str],
             gender: str, count: int, rng: random.Random | None = None,
-            original_given_name: str | None = None) -> list[dict]:
+            original_given_name: str | None = None, *, draw_rng: random.Random | None = None,
+            readable_names: set[str] | None = None) -> list[dict]:
     syllables = pinyin_syllables(original_given_name) if original_given_name is not None else []
     letter_positions = {}
     for position, letter in enumerate("".join(syllables).replace("v", "u"), start=1):
@@ -313,6 +323,8 @@ def suggest(cast: list[CastName], pool: list[dict[str, str]], blocked: set[str],
         normalized = normalize(given)
         if row["gender"] != gender or not normalized or normalized in blocked:
             continue
+        if readable_names is not None and given not in readable_names:
+            continue
         if len(used_openings[opening(given)]) >= 2 or any(collision(given, n.given) for n in cast):
             continue
         candidate = {"name": given, "tradition": row["tradition"], "source": DMNES + row["entry"]}
@@ -328,17 +340,32 @@ def suggest(cast: list[CastName], pool: list[dict[str, str]], blocked: set[str],
 
     choices, picked = [], Counter()
 
-    def rank(row: dict) -> tuple:
+    def initial_priority(row: dict) -> tuple:
         initial_uses = row.get("initial_uses", 0)
         position = row.get("pinyin_letter_position")
         # Unused pinyin letters come first in source order. If none qualify,
         # any initial is eligible in order of representation in the cast.
-        initial_rank = (0, position) if initial_uses == 0 and position is not None else (1, initial_uses)
+        return (0, position) if initial_uses == 0 and position is not None else (1, initial_uses)
+
+    def rank(row: dict) -> tuple:
         tradition = row["tradition"]
-        return (*initial_rank, -row.get("phonetic_score", 0), picked[tradition], distribution[tradition])
+        return (*initial_priority(row), -row.get("phonetic_score", 0), picked[tradition], distribution[tradition])
+
+    def draw_weight(row: dict) -> float:
+        # Better phonetic fits get more chances. Every eligible name keeps
+        # a nonzero weight, including candidates with weak sound resemblance.
+        phonetics = 1 + row.get("phonetic_score", 0) / 25
+        tradition = row["tradition"]
+        representation = 1 + (picked[tradition] + distribution[tradition]) / 4
+        return phonetics / representation
 
     while candidates and len(choices) < count:
-        choice = min(candidates, key=rank)
+        if draw_rng is None:
+            choice = min(candidates, key=rank)
+        else:
+            best_priority = min(map(initial_priority, candidates))
+            eligible = [row for row in candidates if initial_priority(row) == best_priority]
+            choice = draw_rng.choices(eligible, weights=[draw_weight(row) for row in eligible])[0]
         candidates.remove(choice)
         choices.append(choice)
         picked[choice["tradition"]] += 1
@@ -353,8 +380,12 @@ def main() -> None:
     generate = commands.add_parser("suggest", help="Rank historical given names without editing the glossary")
     generate.add_argument("--gender", required=True, choices=("male", "female"))
     generate.add_argument("--count", type=int, default=6)
-    generate.add_argument("--seed", type=int, help="Apply a reproducible order to otherwise tied names")
+    generate.add_argument("--seed", type=int, help="Vary a seeded draw or order otherwise tied names in legacy mode")
     generate.add_argument("--original-given-name", help="Try unused initials in the order of the pinyin given name")
+    generate.add_argument("--novel-salt", help="Stable novel identifier for a seeded draw")
+    generate.add_argument("--character-id", help="Stable original character identity for a seeded draw")
+    generate.add_argument("--readable-name", action="append", metavar="NAME",
+                          help="Restrict the draw to a vetted name in the historical pool (repeatable)")
     for command in commands.choices.values():
         command.add_argument("glossary", type=Path)
     args = parser.parse_args()
@@ -368,9 +399,21 @@ def main() -> None:
         if args.command == "suggest":
             if args.count < 1:
                 parser.error("--count must be positive")
-            rng = None if args.seed is None else random.Random(args.seed)
+            if (args.novel_salt is None) != (args.character_id is None):
+                generate.error("--novel-salt and --character-id must be supplied together")
+            draw_rng = None
+            rng = None
+            if args.novel_salt is not None:
+                draw_rng = identity_rng(args.novel_salt, args.character_id, args.seed)
+            elif args.seed is not None:
+                rng = random.Random(args.seed)
+            readable = set(args.readable_name) if args.readable_name else None
+            if readable is not None and readable - {row["name"] for row in pool}:
+                raise ValueError("Each --readable-name must match a name in the historical pool.")
             gender = {"male": "m", "female": "f"}[args.gender]
-            report["suggestions"] = suggest(cast, pool, blocked, gender, args.count, rng, args.original_given_name)
+            report["suggestions"] = suggest(cast, pool, blocked, gender, args.count, rng,
+                                            args.original_given_name, draw_rng=draw_rng,
+                                            readable_names=readable)
     except (OSError, ValueError, TypeError, KeyError) as error:
         parser.exit(2, f"Naming error: {error}\n")
     print(json.dumps(report, indent=2, ensure_ascii=True))

@@ -29,7 +29,7 @@ Copy the full **chinese-xianxia-translation** folder into your Codex skills dire
 
 Translation produces English chapter files and checkpoints. Naming only produces an edited reading copy and reuses the same glossary. Naming review reports possible collisions without updating files. Use [the translation workflow](references/workflow.md) or the [character naming guide](references/character-naming.md).
 
-Choose names in first-appearance order. The helper tries unused initials in the order of the original pinyin given name, then favors initials used by the fewest characters. It checks the full cast for collisions and uses phonetic resemblance to rank candidates at the same priority.
+Choose names in first-appearance order. The helper tries unused initials in pinyin letter order, then favors initials used by the fewest characters. It checks the full cast for collisions and draws among eligible historical names at the best priority. The novel identifier and original character identity seed the draw, and closer phonetic matches get more weight.
 
 ## Pro tip: Western first names
 
