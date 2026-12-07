@@ -190,6 +190,47 @@ class ChineseXianxiaTranslationTests(unittest.TestCase):
         self.assertEqual([(row["name"], row["initial_uses"]) for row in suggestions],
                          [("Alba", 1), ("Hilda", 2)])
 
+    def test_seeded_draw_varies_choices_with_identity_and_novel(self):
+        names = runpy.run_path(str(SCRIPTS / "medieval_names.py"))
+        pool = [{"name": name, "entry": name, "gender": "f", "tradition": "synthetic"}
+                for name in ("Ida", "Ailith", "Alba")]
+
+        def draw(salt, identity, names_pool=pool):
+            return names["suggest"](
+                [], names_pool, set(), "f", 1, original_given_name="Ai-da",
+                draw_rng=names["identity_rng"](salt, identity),
+            )[0]
+
+        self.assertEqual(draw("fictional-book", "Yan Aida"),
+                         draw("fictional-book", "Yan Aida", list(reversed(pool))))
+        by_identity = [draw("fictional-book", f"person-{i}") for i in range(24)]
+        by_novel = [draw(f"fictional-book-{i}", "Yan Aida") for i in range(24)]
+        for draws in (by_identity, by_novel):
+            self.assertEqual({row["name"] for row in draws}, {"Alba", "Ailith"})
+            self.assertEqual({row["pinyin_letter_position"] for row in draws}, {1})
+            self.assertGreater(len({row["phonetic_score"] for row in draws}), 1)
+
+    def test_seeded_cli_respects_vetted_pool_and_dharma_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "glossary.json"
+            original = json.dumps({"characters": [
+                {"source": "Fictional elder", "narrative_name": "Joan",
+                 "localized_dharma_name": "Alba"}],
+            }).encode()
+            path.write_bytes(original)
+            command = ("suggest", str(path), "--gender", "female", "--original-given-name", "Ai-da")
+            args = (*command, "--novel-salt", "fictional-book", "--character-id", "Yan Aida",
+                    "--readable-name", "Alba", "--readable-name", "Ida")
+            result = self.run_script("medieval_names.py", *args)
+            self.assertEqual(result, self.run_script("medieval_names.py", *args))
+            suggestions = json.loads(result)["suggestions"]
+            self.assertEqual([row["name"] for row in suggestions], ["Ida"])
+            self.assertEqual(suggestions[0]["pinyin_letter_position"], 2)
+            self.assertEqual(path.read_bytes(), original)
+            with self.assertRaises(subprocess.CalledProcessError) as missing_identity:
+                self.run_script("medieval_names.py", *command, "--novel-salt", "fictional-book")
+            self.assertIn("must be supplied together", missing_identity.exception.stderr)
+
     def test_near_matches_to_localized_aliases_are_ineligible(self):
         names = runpy.run_path(str(SCRIPTS / "medieval_names.py"))
         with tempfile.TemporaryDirectory() as directory:
